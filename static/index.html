@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Expense Bot — Personal Ledger & Monthly Excel</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- PIN Lock Modal -->
+  <div id="pinOverlay" class="pin-overlay hidden">
+    <div class="pin-card">
+      <h2>🔒 Expense Bot Locked</h2>
+      <p>Enter your PIN to access your financial ledger.</p>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="Enter PIN" />
+      <button id="pinSubmitBtn" class="btn-primary">Unlock</button>
+      <div id="pinError" class="error-text"></div>
+    </div>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div id="editModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Edit Transaction <span id="editTxnIdLabel"></span></h3>
+        <button id="closeEditModal" class="icon-btn">✕</button>
+      </div>
+      <form id="editForm" class="stack-form">
+        <input type="hidden" id="editTxnId" />
+        <label>Date (IST)
+          <input type="date" id="editDate" required />
+        </label>
+        <label>Classification
+          <select id="editType">
+            <option value="actual_expense">Actual Expense</option>
+            <option value="income">Income</option>
+            <option value="cashback">Cashback</option>
+            <option value="transfer_investment">Transfer / Investment</option>
+            <option value="reimbursement">Reimbursement</option>
+            <option value="prepaid">Prepaid / Advance</option>
+            <option value="cash_withdrawal">Cash Withdrawal (Bank → Cash)</option>
+            <option value="cash_deposit">Cash Deposit (Cash → Bank)</option>
+            <option value="balance_adjustment">Balance-only Adjustment</option>
+          </select>
+        </label>
+        <label>Category
+          <select id="editCategory"></select>
+        </label>
+        <label>Payment Mode
+          <select id="editMode">
+            <option value="bank">Bank / UPI / Card</option>
+            <option value="cash">Cash Held</option>
+          </select>
+        </label>
+        <label>Amount (₹)
+          <input type="number" step="0.01" id="editAmount" required />
+        </label>
+        <label>Description
+          <input type="text" id="editDescription" required />
+        </label>
+        <div class="modal-actions">
+          <button type="button" id="deleteTxnBtn" class="btn-danger">Delete</button>
+          <button type="submit" class="btn-primary">Save Correction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">₹</span>
+      <div>
+        <h1>Expense Bot</h1>
+        <span class="subtitle">IST Ledger • 7-Section Report • Excel</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <select id="monthSelector" class="month-select" title="Select Month"></select>
+      <button id="topDownloadExcelBtn" class="btn-excel" title="Download Monthly Excel">
+        📥 .xlsx
+      </button>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- TAB 1: CHAT + FULL 7-SECTION REPORT -->
+    <section id="tab-chat" class="tab-panel active">
+      <div class="quick-chips">
+        <button class="chip" data-template=" food today">🍽️ Food</button>
+        <button class="chip" data-template=" coffee today">☕ Coffee</button>
+        <button class="chip" data-template=" groceries instamart">🛒 Groceries</button>
+        <button class="chip" data-cmd="show report">📊 Full Report</button>
+        <button class="chip" data-template="actual balance ">🏦 Verify Balance</button>
+        <button class="chip" data-cmd="undo">↩️ Undo</button>
+        <button class="chip chip-accent" id="copyReportBtn">📋 Copy Markdown</button>
+      </div>
+
+      <div id="chatFeed" class="chat-feed">
+        <!-- Chat messages + rendered 7-section report appear here -->
+      </div>
+
+      <form id="chatForm" class="chat-bar">
+        <button type="button" id="voiceBtn" class="icon-btn" title="Voice input">🎙️</button>
+        <input
+          id="chatInput"
+          type="text"
+          autocomplete="off"
+          placeholder='Type e.g. "60 food yesterday" or "150 coffee, 240 instamart"'
+        />
+        <button type="submit" class="btn-send">Send</button>
+      </form>
+    </section>
+
+    <!-- TAB 2: FULL CONTROL LEDGER & BALANCES -->
+    <section id="tab-control" class="tab-panel">
+      <div class="control-grid">
+        <div class="card">
+          <h3>➕ Add Transaction</h3>
+          <form id="manualForm" class="stack-form">
+            <div class="row-2">
+              <label>Date (IST)
+                <input type="date" id="manDate" required />
+              </label>
+              <label>Amount (₹)
+                <input type="number" step="0.01" id="manAmount" placeholder="0.00" required />
+              </label>
+            </div>
+            <div class="row-2">
+              <label>Classification
+                <select id="manType">
+                  <option value="actual_expense">Actual Expense</option>
+                  <option value="income">Income</option>
+                  <option value="cashback">Cashback</option>
+                  <option value="transfer_investment">Transfer / Investment</option>
+                  <option value="reimbursement">Reimbursement</option>
+                  <option value="prepaid">Prepaid / Advance</option>
+                  <option value="cash_withdrawal">Cash Withdrawal (ATM)</option>
+                  <option value="cash_deposit">Cash Deposit to Bank</option>
+                  <option value="balance_adjustment">Balance-only Adjustment</option>
+                </select>
+              </label>
+              <label>Payment Mode
+                <select id="manMode">
+                  <option value="bank">Bank / UPI / Card</option>
+                  <option value="cash">Cash Held</option>
+                </select>
+              </label>
+            </div>
+            <label>Category
+              <select id="manCategory"></select>
+            </label>
+            <label>Description
+              <input type="text" id="manDesc" placeholder="e.g., Lunch at cafe" required />
+            </label>
+            <label id="manValidityWrap" class="hidden">Validity / Intended Usage (for Prepaid)
+              <input type="text" id="manValidity" placeholder="e.g., 3 months gym membership" />
+            </label>
+            <button type="submit" class="btn-primary">Add to Ledger</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>🏦 Opening Balances & Reconciliation</h3>
+          <form id="balanceForm" class="stack-form">
+            <label>Opening Bank Balance (₹)
+              <input type="number" step="0.01" id="openBankInput" />
+            </label>
+            <div class="row-2">
+              <label>Opening Cash Held (₹)
+                <input type="number" step="0.01" id="openCashInput" />
+              </label>
+              <label>Opening Investments (₹)
+                <input type="number" step="0.01" id="openInvInput" />
+              </label>
+            </div>
+            <button type="submit" class="btn-secondary">Save Opening Balances</button>
+          </form>
+          <hr class="divider" />
+          <form id="reconcileQuickForm" class="stack-form">
+            <label>Confirm Actual Bank Balance (₹)
+              <input type="number" step="0.01" id="actualBalInput" placeholder="Enter actual bank balance" required />
+            </label>
+            <button type="submit" class="btn-primary">Check & Reconcile</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>🔁 Recurring Templates (1-Tap Log)</h3>
+          <div id="recurringList" class="list-stack"></div>
+          <form id="recurringForm" class="stack-form mt-sm">
+            <div class="row-2">
+              <input type="text" id="recTitle" placeholder="Title (e.g. Rent)" required />
+              <input type="number" step="0.01" id="recAmount" placeholder="Amount ₹" required />
+            </div>
+            <div class="row-2">
+              <select id="recCategory"></select>
+              <button type="submit" class="btn-secondary">Save Template</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>🎫 Prepaid / Advance Items</h3>
+          <div id="prepaidControlList" class="list-stack"></div>
+        </div>
+      </div>
+
+      <div class="card mt-md">
+        <div class="card-head-row">
+          <h3>📜 Audit Log (Recent Changes)</h3>
+          <button id="refreshAuditBtn" class="btn-small">Refresh</button>
+        </div>
+        <div id="auditList" class="audit-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EXCEL EXPORTS & SETTINGS -->
+    <section id="tab-excel" class="tab-panel">
+      <div class="control-grid">
+        <div class="card">
+          <h3>📊 Monthly Excel Reports (.xlsx)</h3>
+          <p class="muted">
+            Every month automatically generates a 5-sheet workbook with live <code>SUMIFS</code> formulas,
+            category charts, daily trends, and prepaid/reconciliation tables.
+          </p>
+          <div id="monthsArchiveList" class="list-stack mt-sm"></div>
+          <div class="mt-md">
+            <a href="/api/backup" class="btn-secondary inline-btn" id="backupBtn">💾 Download Full JSON Backup</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🏷️ Custom Categories</h3>
+          <form id="catForm" class="row-2">
+            <input type="text" id="newCatName" placeholder="New category name" required />
+            <button type="submit" class="btn-primary">Add Category</button>
+          </form>
+          <div id="catTags" class="tag-cloud mt-sm"></div>
+        </div>
+
+        <div class="card">
+          <h3>🔐 Security & AI Parser Settings</h3>
+          <form id="settingsForm" class="stack-form">
+            <label>Set / Change App PIN (leave blank to keep current)
+              <input type="password" inputmode="numeric" id="setPinInput" placeholder="e.g., 4321" />
+            </label>
+            <label>Optional Gemini API Key (for complex sentences)
+              <input type="password" id="setGeminiInput" placeholder="AIza... (optional)" />
+            </label>
+            <div class="row-2">
+              <button type="submit" class="btn-primary">Save Settings</button>
+              <button type="button" id="clearPinBtn" class="btn-danger">Disable PIN</button>
+            </div>
+            <div id="settingsStatus" class="muted"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>🔗 Mobile Shortcuts / Webhook Ready</h3>
+          <p class="muted">
+            You can auto-log bank/UPI SMS alerts from Android (MacroDroid/Tasker) or iOS Shortcuts
+            by sending an HTTP POST to:
+          </p>
+          <code class="code-box">POST /api/webhook/ingest<br/>{"text": "250 lunch", "source": "mobile_shortcut"}</code>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="chat">💬 Chat & Report</button>
+    <button class="nav-btn" data-tab="control">🎛️ Full Control</button>
+    <button class="nav-btn" data-tab="excel">📥 Excel & Setup</button>
+  </nav>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

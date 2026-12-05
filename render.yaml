@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: expense-bot
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: EXPENSE_BOT_PIN
+        sync: false
+      - key: EXPENSE_BOT_GEMINI_API_KEY
+        sync: false
